@@ -1,0 +1,40 @@
+{
+  "dedicated_folder": "",
+  
+  // LLM 설정: "ollama" 또는 "llamacpp" 선택
+  "llm": {
+    "mode": "ollama",
+    
+    // Ollama 설정 (mode가 "ollama"일 때 사용)
+    "ollama": {
+      "model_name": "qwen2.5:1.5b",
+      "base_url": "http://localhost:11434",
+      "context_length": 2048,
+      "check_server": true
+    },
+    
+    // llama.cpp 설정 (mode가 "llamacpp"일 때 사용)
+    "llamacpp": {
+      "model_path": "./models/kanana-nano-2.1b-instruct-Q4_K_M.gguf",
+      "context_length": 2048,
+      "max_tokens": 256,
+      "n_threads": null,
+      "n_gpu_layers": 0
+    }
+  },
+  
+  // 하위 호환성을 위한 기존 설정 (llm.mode가 없을 때 사용)
+  "ollama_model": "qwen2.5:1.5b",
+  "ollama_base_url": "http://localhost:11434",
+  "ollama_context_length": 2048,
+  "ollama_timeout": 600,
+  "ollama_max_tokens": 256,
+  
+  // RAG 파이프라인 설정
+  "max_search_results": 3,
+  "embedding_model": "dragonkue/multilingual-e5-small-ko-v2",
+  "chunk_size": 512,
+  "chunk_overlap": 50,
+  "vector_search_weight": 0.7,
+  "bm25_weight": 0.3
+}

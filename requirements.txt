@@ -1,0 +1,25 @@
+# RAG Personal Knowledge Management System - Requirements
+# Python 3.10+ required
+
+# Core RAG Components
+sentence-transformers>=2.2.2
+chromadb>=0.4.22
+rank-bm25>=0.2.2  # BM25 keyword search
+
+# Document Parsers
+PyMuPDF>=1.23.0  # PDF parsing
+markdown>=3.5.1  # Markdown parsing
+
+# File System Monitoring
+watchdog>=3.0.0
+
+# LLM Integration
+llama-cpp-python>=0.2.0  # llama.cpp Python bindings
+
+# Utilities
+tqdm>=4.66.0  # Progress bars
+python-dotenv>=1.0.0  # Environment variables
+
+# Development Tools (optional, for testing)
+pytest>=7.4.0
+pytest-cov>=4.1.0
