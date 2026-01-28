@@ -32,9 +32,36 @@
   
   // RAG 파이프라인 설정
   "max_search_results": 3,
-  "embedding_model": "dragonkue/multilingual-e5-small-ko-v2",
+  "embedding_model": "BAAI/bge-m3-korean",
+  "embedding_model_path": null,
+  // embedding_model_path: 로컬 모델 폴더 경로 (예: "./my_model_folder" 또는 "my_model_folder/BAAI--bge-m3-korean")
+  // 설정 시 embedding_model 대신 로컬 경로에서 모델을 로드합니다
+  // null이면 embedding_model을 사용 (HuggingFace에서 다운로드 또는 캐시 사용)
   "chunk_size": 512,
   "chunk_overlap": 50,
   "vector_search_weight": 0.7,
-  "bm25_weight": 0.3
+  "bm25_weight": 0.3,
+  
+  // 청크 설정 (문서 타입별)
+  "chunking": {
+    "pdf": {"chunk_size": 1024, "overlap": 200},
+    "markdown": {"chunk_size": 512, "overlap": 100},
+    "txt": {"chunk_size": 1024, "overlap": 200},
+    "docx": {"chunk_size": 1024, "overlap": 200},
+    "pptx": {"chunk_size": 1024, "overlap": 200},
+    "xlsx": {"chunk_size": 512, "overlap": 100}
+  },
+  
+  // 쿼리 확장 설정
+  "query_expansion": {
+    "enabled": true,
+    "use_dict": true,
+    "use_llm": false
+  },
+  
+  // 재랭킹 설정
+  "reranking": {
+    "keyword_match_weight": 0.1,
+    "position_weight": 0.05
+  }
 }

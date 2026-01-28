@@ -3,6 +3,7 @@ Embedding generation using sentence-transformers
 """
 
 from typing import List, Optional
+from pathlib import Path
 from sentence_transformers import SentenceTransformer
 import numpy as np
 
@@ -10,29 +11,52 @@ import numpy as np
 class EmbeddingGenerator:
     """Generate embeddings for text chunks using sentence-transformers"""
     
-    def __init__(self, model_name: str = "dragonkue/multilingual-e5-small-ko-v2"):
+    def __init__(
+        self, 
+        model_name: str = "BAAI/bge-m3-korean",
+        model_path: Optional[str] = None
+    ):
         """
         Initialize embedding generator
         
         Args:
-            model_name: Name of the sentence-transformers model
+            model_name: Name of the sentence-transformers model (used if model_path is None)
                        Options:
-                       - "dragonkue/multilingual-e5-small-ko-v2" (450MB, Korean optimized, multilingual) [현재 기본값]
+                       - "BAAI/bge-m3-korean" (2.27GB, Korean optimized, 1024-dim, highest performance) [현재 기본값]
+                       - "dragonkue/multilingual-e5-small-ko-v2" (450MB, Korean optimized, multilingual, 384-dim)
                        - "dragonkue/KoEn-E5-Tiny" (~100MB, Korean-English only, ultra-lightweight)
                        - "BM-K/KoSimCSE-roberta-base" (420MB, Korean only, 768-dim)
-                       - "BAAI/bge-m3-korean" (2.27GB, Korean optimized, highest performance)
                        - "all-MiniLM-L6-v2" (22MB, English only, minimal size)
+            model_path: Optional local path to the model folder (takes precedence over model_name)
+                       If provided, the model will be loaded from this local path instead of downloading
         """
         self.model_name = model_name
+        self.model_path = model_path
         self.model: Optional[SentenceTransformer] = None
         self._load_model()
     
     def _load_model(self):
         """Load the sentence-transformers model"""
         try:
-            self.model = SentenceTransformer(self.model_name)
+            # If model_path is provided and not empty, use it; otherwise use model_name
+            if self.model_path and self.model_path.strip():
+                model_path_obj = Path(self.model_path)
+                # Resolve relative paths
+                if not model_path_obj.is_absolute():
+                    model_path_obj = model_path_obj.resolve()
+                
+                if not model_path_obj.exists():
+                    raise FileNotFoundError(
+                        f"Embedding model path does not exist: {self.model_path} "
+                        f"(resolved to: {model_path_obj})"
+                    )
+                # Use local path
+                self.model = SentenceTransformer(str(model_path_obj))
+            else:
+                # Use model name (will download if not cached)
+                self.model = SentenceTransformer(self.model_name)
         except Exception as e:
-            raise Exception(f"Error loading embedding model {self.model_name}: {str(e)}")
+            raise Exception(f"Error loading embedding model: {str(e)}")
     
     def generate(self, texts: List[str], batch_size: int = 32) -> np.ndarray:
         """

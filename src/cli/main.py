@@ -13,6 +13,7 @@ from ..embedding.embedding_generator import EmbeddingGenerator
 from ..embedding.chunking import DocumentTypeChunker
 from ..vector_db.chroma_manager import ChromaManager
 from ..search.hybrid_search import HybridSearch
+from ..search.query_expander import QueryExpander
 from ..llm.llm_factory import LLMClientFactory
 from ..llm.rag_pipeline import RAGPipeline
 from ..llm.citation_generator import CitationGenerator
@@ -58,6 +59,33 @@ class RAGCLI:
         
         # Get settings from config (with defaults)
         embedding_model = config.get("embedding_model", "dragonkue/multilingual-e5-small-ko-v2")
+        embedding_model_path = config.get("embedding_model_path")  # Optional local path
+        # Convert relative path to absolute if needed
+        if embedding_model_path:
+            embedding_model_path = embedding_model_path.strip()
+            if embedding_model_path:  # Not empty after strip
+                # Resolve relative paths relative to config_dir parent (project root)
+                model_path_obj = Path(embedding_model_path)
+                if not model_path_obj.is_absolute():
+                    # Resolve relative to project root (config_dir's parent)
+                    embedding_model_path = str((self.config_dir.parent / model_path_obj).resolve())
+        
+        # Get chunking config
+        chunking_config = config.get("chunking", {})
+        
+        # Get hybrid search weights
+        vector_search_weight = config.get("vector_search_weight", 0.7)
+        bm25_weight = config.get("bm25_weight", 0.3)
+        
+        # Get reranking config
+        reranking_config = config.get("reranking", {})
+        keyword_match_weight = reranking_config.get("keyword_match_weight", 0.1)
+        position_weight = reranking_config.get("position_weight", 0.05)
+        
+        # Get query expansion config
+        query_expansion_config = config.get("query_expansion", {})
+        use_dict_expansion = query_expansion_config.get("use_dict", True) if query_expansion_config else True
+        use_llm_expansion = query_expansion_config.get("use_llm", False) if query_expansion_config else False
         
         # Get max_tokens from config
         llm_config = config.get("llm", {})
@@ -66,10 +94,32 @@ class RAGCLI:
         
         # Initialize components
         self.parser = DocumentParser()
-        self.embedding_gen = EmbeddingGenerator(model_name=embedding_model)
-        self.chunker = DocumentTypeChunker()
-        self.chroma_manager = ChromaManager(persist_directory=str(self.data_dir / "chroma_db"))
-        self.hybrid_search = HybridSearch()
+        self.embedding_gen = EmbeddingGenerator(
+            model_name=embedding_model,
+            model_path=embedding_model_path
+        )
+        self.chunker = DocumentTypeChunker(chunking_config=chunking_config)
+        
+        # Get embedding dimension for ChromaDB validation
+        embedding_dim = self.embedding_gen.get_embedding_dimension()
+        self.chroma_manager = ChromaManager(
+            persist_directory=str(self.data_dir / "chroma_db"),
+            expected_embedding_dim=embedding_dim
+        )
+        self.hybrid_search = HybridSearch(
+            vector_search_weight=vector_search_weight,
+            bm25_weight=bm25_weight,
+            keyword_match_weight=keyword_match_weight,
+            position_weight=position_weight
+        )
+        
+        # Initialize query expander if enabled
+        query_expander = None
+        if query_expansion_config.get("enabled", True):
+            query_expander = QueryExpander(
+                use_dict=use_dict_expansion,
+                use_llm=use_llm_expansion
+            )
         
         # Create LLM client from config (llama.cpp only)
         self.llm_client = LLMClientFactory.create_client_from_config(config)
@@ -79,6 +129,7 @@ class RAGCLI:
             embedding_generator=self.embedding_gen,
             llm_client=self.llm_client,
             hybrid_search=self.hybrid_search,
+            query_expander=query_expander,
             max_tokens=max_tokens  # 생성 토큰 수 제한 (타임아웃 방지)
         )
         self.citation_gen = CitationGenerator()
@@ -140,9 +191,11 @@ class RAGCLI:
             )
             
             # Update BM25 index for hybrid search
-            all_docs = self.chroma_manager.collection.get()['documents']
+            collection_data = self.chroma_manager.collection.get()
+            all_docs = collection_data.get('documents', [])
+            all_ids = collection_data.get('ids', [])
             if all_docs:
-                self.hybrid_search.build_bm25_index(all_docs)
+                self.hybrid_search.build_bm25_index(all_docs, doc_ids=all_ids)
             
             print(f"Successfully indexed {file_path} ({len(chunks)} chunks)")
             return True

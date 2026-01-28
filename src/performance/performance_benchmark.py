@@ -27,8 +27,11 @@ class PerformanceBenchmark:
         self.config = config_manager.load_config()
         
         # Initialize components
+        embedding_model = self.config.get("embedding_model", "dragonkue/multilingual-e5-small-ko-v2")
+        embedding_model_path = self.config.get("embedding_model_path")  # Optional local path
         self.embedding_gen = EmbeddingGenerator(
-            model_name=self.config.get("embedding_model", "dragonkue/multilingual-e5-small-ko-v2")
+            model_name=embedding_model,
+            model_path=embedding_model_path
         )
         self.chroma_manager = ChromaManager(persist_directory="data/chroma_db")
         self.hybrid_search = HybridSearch(
